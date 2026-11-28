@@ -111,3 +111,21 @@ def test_opportunity_rows_are_model_assumptions():
                    generated_at="2026-11-27T00:00:00+00:00")
     assert rows[0]["data_kind"] == "model_assumption"
     assert rows[0]["opportunity_id"] == opportunity_id("CL-1", "Nettoyage à domicile")
+
+
+def test_parse_serp_google_redirect_links_use_breadcrumb_and_product_prices():
+    data = {"tasks": [{"result": [{"items": [
+        {"type": "organic", "rank_group": 1, "domain": "google.com",
+         "url": "https://google.com/goto?url=CAES", "breadcrumb": "https://www.leroymerlin.fr › salle-de-bains",
+         "title": "Panneau mural salle de bain"},
+        {"type": "organic", "rank_group": 2, "domain": "google.com",
+         "url": "https://google.com/goto?url=CAES", "website_name": "Mon Petit Blog", "title": "Idées"},
+        {"type": "popular_products", "items": [{"price": {"current": 49.9}}, {"price": {"current": 89.0}},
+                                               {"price": 120}]},
+    ]}]}]}
+    out = parse_serp(data)
+    assert out["top_domains"] == ["leroymerlin.fr", "mon petit blog"]
+    assert out["marketplaces_top10"] == ["leroymerlin.fr"]
+    assert out["has_shopping"] is True
+    assert sorted(out["price_mentions"]) == [49.9, 89.0, 120.0]
+    assert out["price_median"] == 89.0

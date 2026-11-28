@@ -2,6 +2,7 @@
 
 Étapes : init | collect | cluster | opportunities | simulate | serp | all
   - status        : diagnostic gratuit (comptes par table, raisons de filtrage)
+  - serp_reprocess: recalcule bod.serp_snapshots depuis les JSON bruts GCS (gratuit)
   - dashboard     : génère le lien Looker Studio (rapport pré-branché sur les vues)
   - init          : crée le dataset, les tables (sql/schema.sql) et les vues (sql/views.sql)
   - collect       : DataForSEO -> GCS brut -> bod.keywords_raw            (payant, plafonné)
@@ -30,7 +31,7 @@ from pathlib import Path
 
 from app.config import get_settings
 
-STAGES = ("init", "status", "dashboard", "collect", "cluster", "opportunities", "simulate", "serp", "all")
+STAGES = ("init", "status", "dashboard", "serp_reprocess", "collect", "cluster", "opportunities", "simulate", "serp", "all")
 ALL_SEQUENCE = ("collect", "cluster", "opportunities", "simulate", "serp")
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 
@@ -152,6 +153,10 @@ def run(stage: str, markets: list[str] | None, max_cost_usd: float | None, run_i
         print("\nOuvre ce lien (connecté au même compte Google) puis clique sur « Ajouter au rapport » :\n")
         print(url + "\n")
         return {"dashboard_url": url}
+    if stage == "serp_reprocess":
+        from app import serp
+
+        return {"serp_reprocess": serp.reprocess(markets)}
     if stage == "status":
         return stage_status(markets or s.active_markets)
     if stage == "init":
