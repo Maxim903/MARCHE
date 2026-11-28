@@ -50,11 +50,12 @@ ORDER BY priority_score DESC
 LIMIT @top_n
 """
 
+# Mots-clés principaux du cluster : `top_keywords` est déjà trié par volume
+# décroissant au moment du clustering (source unique, pas de jointure fragile).
 KEYWORDS_SQL = """
-SELECT cluster_id, keyword
-FROM bod.cluster_keywords
-WHERE cluster_id IN UNNEST(@clusters)
-QUALIFY ROW_NUMBER() OVER (PARTITION BY cluster_id ORDER BY search_volume DESC) <= @k
+SELECT c.cluster_id, kw AS keyword
+FROM bod.clusters c, UNNEST(c.top_keywords) AS kw WITH OFFSET pos
+WHERE c.cluster_id IN UNNEST(@clusters) AND pos < @k
 """
 
 RECENT_SQL = """
@@ -162,11 +163,20 @@ def run(api: DataForSEO, markets: list[str] | None = None) -> int:
     recent = query(RECENT_SQL, {"days": s.serp_refresh_days})
     already = set(zip(recent["country_code"], recent["keyword"])) if not recent.empty else set()
 
-    calls, written = 0, 0
+    log.info("serp.plan", extra={
+        "opportunities": len(top), "keywords": len(kws), "already_recent": len(already),
+        "clusters_without_keywords": sorted(set(top["cluster_id"]) - set(kws["cluster_id"])) if not kws.empty
+        else top["cluster_id"].tolist(),
+    })
+    if kws.empty:
+        log.warning("serp.no_keywords", extra={"hint": "clusters sans top_keywords : relance --stage cluster"})
+        return 0
+    calls, written, skipped = 0, 0, 0
     for opp in top.to_dict("records"):
         country = opp["country_code"]
         for kw in kws[kws.cluster_id == opp["cluster_id"]]["keyword"].tolist():
             if (country, kw) in already:
+                skipped += 1
                 continue
             if calls >= s.serp_max_calls:
                 log.warning("serp.max_calls_reached", extra={"calls": calls})
@@ -194,5 +204,6 @@ def run(api: DataForSEO, markets: list[str] | None = None) -> int:
                 "observed_at": utcnow().isoformat(),
             }
             written += load_rows("serp_snapshots", [row])
-    log.info("serp.done", extra={"calls": calls, "rows": written, "spent_usd": round(api.spent, 4)})
+    log.info("serp.done", extra={"calls": calls, "rows": written, "skipped_recent": skipped,
+                                 "spent_usd": round(api.spent, 4)})
     return written
