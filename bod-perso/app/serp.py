@@ -264,7 +264,8 @@ def _read_raw(uri: str) -> dict:
     from app.bq import gcs_client
 
     bucket, _, path = uri.removeprefix("gs://").partition("/")
-    return json.loads(gcs_client().bucket(bucket).blob(path).download_as_text())
+    blob = gcs_client().bucket(bucket).blob(path)
+    return json.loads(blob.download_as_bytes(timeout=60).decode("utf-8"))
 
 
 def reprocess(markets: list[str] | None = None) -> int:
@@ -278,7 +279,10 @@ def reprocess(markets: list[str] | None = None) -> int:
         log.warning("serp.reprocess.nothing", extra={"hint": "aucun snapshot avec raw_uri"})
         return 0
     rows, failed = [], 0
-    for r in old.to_dict("records"):
+    records = old.to_dict("records")
+    log.info("serp.reprocess.start", extra={"files": len(records)})
+    for i, r in enumerate(records, 1):
+        log.info("serp.reprocess.file", extra={"n": f"{i}/{len(records)}", "keyword": r["keyword"]})
         try:
             summary = parse_serp(_read_raw(r["raw_uri"]))
         except Exception as exc:
