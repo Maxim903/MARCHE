@@ -52,8 +52,8 @@ SELECT
   s_c.expected_clicks,
   s_c.expected_conversions,
   sc.test_ready,
-  sc.test_readiness_issues,
-  o.regulatory_flags,
+  ARRAY_TO_STRING(sc.test_readiness_issues, ', ') AS test_readiness_issues,
+  ARRAY_TO_STRING(o.regulatory_flags, ', ')       AS regulatory_flags,
   o.confidence,
   'model_assumption' AS data_kind,
   sc.computed_at,
@@ -70,7 +70,8 @@ WHERE NOT sc.eliminated
 -- Opportunités écartées et pourquoi -----------------------------------------
 CREATE OR REPLACE VIEW bod.v_opportunities_eliminated AS
 SELECT o.opportunity_id, o.offer_name, o.need, o.country_code,
-       sc.elimination_reasons, sc.mos, sc.pps, sc.computed_at
+       ARRAY_TO_STRING(sc.elimination_reasons, ', ') AS elimination_reasons,
+       sc.mos, sc.pps, sc.computed_at
 FROM bod.v_latest_opportunities o
 JOIN bod.v_latest_scores sc USING (opportunity_id)
 WHERE sc.eliminated;
@@ -90,7 +91,9 @@ WITH serp AS (
 )
 SELECT
   o.opportunity_id, o.offer_name, o.need, o.segment, o.country_code,
-  o.business_model, o.sales_motion, o.delivery_effort, o.risks, o.regulatory_flags,
+  o.business_model, o.sales_motion, o.delivery_effort,
+  ARRAY_TO_STRING(o.risks, ' | ')            AS risks,
+  ARRAY_TO_STRING(o.regulatory_flags, ', ')  AS regulatory_flags,
   s.scenario, s.cpc_eur, s.cr, s.lead_to_sale, s.refund_rate, s.price_eur, s.margin_rate,
   s.ltv_months, s.contribution, s.cpa, s.profit_per_sale, s.roas, s.max_cpa, s.breakeven_cr,
   s.expected_clicks, s.expected_conversions,
@@ -105,7 +108,7 @@ LEFT JOIN serp USING (opportunity_id);
 
 -- Calibrage du clustering : 20 plus gros clusters du dernier run par pays ---
 CREATE OR REPLACE VIEW bod.v_clusters_review AS
-SELECT * EXCEPT (rn) FROM (
+SELECT * EXCEPT (rn, top_keywords), ARRAY_TO_STRING(top_keywords, ' ; ') AS top_keywords FROM (
   SELECT c.*,
          ROW_NUMBER() OVER (PARTITION BY country_code ORDER BY total_volume DESC) AS rn
   FROM bod.clusters c
@@ -184,3 +187,23 @@ SELECT
   (SELECT COUNT(DISTINCT opportunity_id) FROM bod.opportunities)    AS opportunities,
   SAFE_DIVIDE((SELECT SUM(cost_usd) FROM bod.api_costs),
               (SELECT COUNT(DISTINCT opportunity_id) FROM bod.opportunities)) AS cost_per_opportunity_usd;
+
+-- Synthèse SERP par mot-clé analysé (Looker Studio : pas de colonnes ARRAY) --
+CREATE OR REPLACE VIEW bod.v_serp_summary AS
+SELECT
+  s.opportunity_id, o.offer_name, o.need, s.country_code, s.keyword,
+  s.n_paid             AS annonces_payantes,
+  s.n_organic          AS resultats_organiques,
+  s.paa_count          AS questions_people_also_ask,
+  s.has_shopping       AS bloc_shopping,
+  s.marketplace_count  AS marketplaces_top10,
+  ARRAY_TO_STRING(s.marketplaces_top10, ', ') AS marketplaces,
+  s.informational_share AS part_informationnelle,
+  s.price_median        AS prix_median_observe,
+  ARRAY_TO_STRING(ARRAY(SELECT CAST(p AS STRING) FROM UNNEST(s.price_mentions) p), ', ') AS prix_observes,
+  ARRAY_TO_STRING(s.top_domains, ', ') AS domaines_top10,
+  s.cost_usd, s.data_kind, s.observed_at
+FROM bod.serp_snapshots s
+LEFT JOIN bod.v_latest_opportunities o USING (opportunity_id)
+WHERE TRUE
+QUALIFY ROW_NUMBER() OVER (PARTITION BY s.country_code, s.keyword ORDER BY s.observed_at DESC) = 1;
