@@ -161,6 +161,7 @@ class Settings:
     region: str
     bq_location: str
     vertex_location: str
+    gemini_location: str
     dataset: str
     raw_bucket: str | None
     gemini_model: str
@@ -229,10 +230,12 @@ def get_settings() -> Settings:
         region=_env("REGION", "europe-west1"),
         bq_location=_env("BQ_LOCATION", "EU"),
         vertex_location=_env("VERTEX_LOCATION", "europe-west4"),
+        # Les modèles Gemini récents sont servis via le point de terminaison "global".
+        gemini_location=_env("GEMINI_LOCATION", "global"),
         dataset=_env("BQ_DATASET", "bod"),
         raw_bucket=_env("RAW_BUCKET"),
         # Noms de modèles volontairement configurables : à vérifier dans ta région.
-        gemini_model=_env("GEMINI_MODEL", "gemini-2.5-flash"),
+        gemini_model=_env("GEMINI_MODEL", "gemini-3.5-flash"),
         embedding_model=_env("EMBEDDING_MODEL", "text-multilingual-embedding-002"),
         embedding_batch_size=_env_int("EMBEDDING_BATCH_SIZE", 50),
         stage=_env("STAGE", "collect"),

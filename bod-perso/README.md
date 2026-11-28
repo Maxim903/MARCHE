@@ -256,7 +256,7 @@ pytest
 
 ## À revérifier avant exécution
 
-Tarifs, noms de modèles (`GEMINI_MODEL`, `EMBEDDING_MODEL`, disponibilité dans `VERTEX_LOCATION`) et chemins/paramètres des endpoints DataForSEO (limites par requête, disponibilité par pays, `location_code`) doivent être vérifiés dans les documentations officielles. Les estimations `COST_ESTIMATES_USD` ne servent que de garde-fou avant appel : le coût retenu est toujours le champ `cost` de la réponse.
+Tarifs, noms de modèles (`GEMINI_MODEL` = `gemini-3.5-flash` sur `GEMINI_LOCATION=global` ; `EMBEDDING_MODEL` dans `VERTEX_LOCATION`) et chemins/paramètres des endpoints DataForSEO (limites par requête, disponibilité par pays, `location_code`) doivent être vérifiés dans les documentations officielles. Les estimations `COST_ESTIMATES_USD` ne servent que de garde-fou avant appel : le coût retenu est toujours le champ `cost` de la réponse.
 
 ## Conformité
 

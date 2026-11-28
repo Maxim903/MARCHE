@@ -201,7 +201,7 @@ def _client():
     from google import genai
 
     s = get_settings()
-    return genai.Client(vertexai=True, project=s.require_project(), location=s.vertex_location)
+    return genai.Client(vertexai=True, project=s.require_project(), location=s.gemini_location)
 
 
 def build_opportunity(client, cluster: dict, model: str) -> tuple[OpportunityLLM, str]:
@@ -265,5 +265,5 @@ def run(markets: list[str] | None = None, run_id: str | None = None) -> int:
     n = load_rows("opportunities", rows)
     log.log(logging.ERROR if failures and not n else logging.INFO, "opportunities.done",
             extra={"clusters": len(clusters), "rows": n, "failures": failures, "first_error": first_error,
-                   "model": s.gemini_model, "vertex_location": s.vertex_location})
+                   "model": s.gemini_model, "gemini_location": s.gemini_location})
     return n
