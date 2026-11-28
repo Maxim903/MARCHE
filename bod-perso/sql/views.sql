@@ -46,6 +46,8 @@ SELECT
   s_p.cpa            AS cpa_pessimistic,
   s_c.max_cpa,
   s_c.breakeven_cr,
+  ROUND(100 * s_c.breakeven_cr, 2) AS conv_min_pct,       -- déjà en % (2.0 = 2 %)
+  ROUND(SAFE_DIVIDE(s_c.max_cpa, s_c.cpa), 2) AS marge_securite,  -- CPA max / CPA central
   s_c.profit_per_sale,
   s_p.profit_per_sale AS profit_per_sale_pessimistic,
   s_c.roas           AS roas_central,
@@ -96,6 +98,7 @@ SELECT
   ARRAY_TO_STRING(o.regulatory_flags, ', ')  AS regulatory_flags,
   s.scenario, s.cpc_eur, s.cr, s.lead_to_sale, s.refund_rate, s.price_eur, s.margin_rate,
   s.ltv_months, s.contribution, s.cpa, s.profit_per_sale, s.roas, s.max_cpa, s.breakeven_cr,
+  ROUND(100 * s.cr, 2) AS conv_pct, ROUND(100 * s.breakeven_cr, 2) AS conv_min_pct,
   s.expected_clicks, s.expected_conversions,
   sc.mos, sc.pps, sc.priority_score, sc.eliminated, sc.test_ready,
   serp.serp_keywords, serp.avg_paid_ads, serp.avg_marketplaces_top10,
