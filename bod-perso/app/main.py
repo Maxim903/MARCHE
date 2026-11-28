@@ -2,6 +2,7 @@
 
 Étapes : init | collect | cluster | opportunities | simulate | serp | all
   - status        : diagnostic gratuit (comptes par table, raisons de filtrage)
+  - dashboard     : génère le lien Looker Studio (rapport pré-branché sur les vues)
   - init          : crée le dataset, les tables (sql/schema.sql) et les vues (sql/views.sql)
   - collect       : DataForSEO -> GCS brut -> bod.keywords_raw            (payant, plafonné)
   - cluster       : embeddings Vertex AI + HDBSCAN -> clusters / cluster_keywords
@@ -29,7 +30,7 @@ from pathlib import Path
 
 from app.config import get_settings
 
-STAGES = ("init", "status", "collect", "cluster", "opportunities", "simulate", "serp", "all")
+STAGES = ("init", "status", "dashboard", "collect", "cluster", "opportunities", "simulate", "serp", "all")
 ALL_SEQUENCE = ("collect", "cluster", "opportunities", "simulate", "serp")
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 
@@ -94,6 +95,36 @@ GROUP BY 1 ORDER BY n DESC
 """
 
 
+LOOKER_VIEWS = (
+    ("v_opportunities_ranked", "BOD - Classement des opportunités"),
+    ("v_opportunity_detail", "BOD - Fiche opportunité (3 scénarios)"),
+    ("v_serp_summary", "BOD - Analyse SERP"),
+    ("v_opportunities_eliminated", "BOD - Opportunités écartées"),
+    ("v_experiments_vs_forecast", "BOD - Tests réels vs prévision"),
+    ("v_api_costs_daily", "BOD - Coûts API"),
+)
+
+
+def looker_studio_url(report_name: str = "BOD Perso - Tableau de bord") -> str:
+    """Lien de l'API Linking de Looker Studio : crée un rapport avec une source
+    BigQuery par vue. Aucun accès à ton compte n'est nécessaire pour le générer."""
+    from urllib.parse import urlencode
+
+    s = get_settings()
+    params = {"r.reportName": report_name}
+    for i, (view, label) in enumerate(LOOKER_VIEWS):
+        a = f"ds.ds{i}"
+        params.update({
+            f"{a}.connector": "bigQuery",
+            f"{a}.type": "TABLE",
+            f"{a}.projectId": s.require_project(),
+            f"{a}.datasetId": s.dataset,
+            f"{a}.tableId": view,
+            f"{a}.datasourceName": label,
+        })
+    return "https://lookerstudio.google.com/reporting/create?" + urlencode(params)
+
+
 def stage_status(markets: list[str]) -> dict:
     """Diagnostic sans coût API : où le pipeline s'arrête-t-il ?"""
     from app.bq import query
@@ -116,6 +147,11 @@ def stage_status(markets: list[str]) -> dict:
 def run(stage: str, markets: list[str] | None, max_cost_usd: float | None, run_id: str) -> dict:
     s = get_settings()
     s.require_project()
+    if stage == "dashboard":
+        url = looker_studio_url()
+        print("\nOuvre ce lien (connecté au même compte Google) puis clique sur « Ajouter au rapport » :\n")
+        print(url + "\n")
+        return {"dashboard_url": url}
     if stage == "status":
         return stage_status(markets or s.active_markets)
     if stage == "init":
