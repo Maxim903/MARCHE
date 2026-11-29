@@ -25,3 +25,4 @@ raw/
 .idea/
 .vscode/
 .DS_Store
+exports/

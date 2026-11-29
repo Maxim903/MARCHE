@@ -2,6 +2,7 @@
 
 Étapes : init | collect | cluster | opportunities | simulate | serp | all
   - status        : diagnostic gratuit (comptes par table, raisons de filtrage)
+  - ads_kit       : kit Google Ads (mots-clés, exclusions, enchère, budget) pour une opportunité
   - serp_reprocess: recalcule bod.serp_snapshots depuis les JSON bruts GCS (gratuit)
   - dashboard     : génère le lien Looker Studio (rapport pré-branché sur les vues)
   - init          : crée le dataset, les tables (sql/schema.sql) et les vues (sql/views.sql)
@@ -31,7 +32,7 @@ from pathlib import Path
 
 from app.config import get_settings
 
-STAGES = ("init", "status", "dashboard", "serp_reprocess", "collect", "cluster", "opportunities", "simulate", "serp", "all")
+STAGES = ("init", "status", "dashboard", "serp_reprocess", "ads_kit", "collect", "cluster", "opportunities", "simulate", "serp", "all")
 ALL_SEQUENCE = ("collect", "cluster", "opportunities", "simulate", "serp")
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 
@@ -145,7 +146,8 @@ def stage_status(markets: list[str]) -> dict:
     return out
 
 
-def run(stage: str, markets: list[str] | None, max_cost_usd: float | None, run_id: str) -> dict:
+def run(stage: str, markets: list[str] | None, max_cost_usd: float | None, run_id: str,
+        opportunity: str | None = None) -> dict:
     s = get_settings()
     s.require_project()
     if stage == "dashboard":
@@ -153,6 +155,10 @@ def run(stage: str, markets: list[str] | None, max_cost_usd: float | None, run_i
         print("\nOuvre ce lien (connecté au même compte Google) puis clique sur « Ajouter au rapport » :\n")
         print(url + "\n")
         return {"dashboard_url": url}
+    if stage == "ads_kit":
+        from app import ads_kit
+
+        return {"ads_kit": ads_kit.run(opportunity, markets)}
     if stage == "serp_reprocess":
         from app import serp
 
@@ -209,6 +215,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--markets", default=None, help="ex. FR,US (défaut : MARKETS)")
     p.add_argument("--max-cost-usd", type=float, default=None, help="plafond DataForSEO de ce run")
     p.add_argument("--run-id", default=None)
+    p.add_argument("--opportunity", default=None,
+                   help="ads_kit : opportunity_id ou extrait du nom de l'offre (ex. miroirs)")
     p.add_argument("--log-level", default="INFO")
     args = p.parse_args(argv)
     setup_logging(args.log_level)
@@ -218,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
     markets = [m.strip().upper() for m in args.markets.split(",")] if args.markets else None
     run_id = args.run_id or uuid.uuid4().hex[:8]
     try:
-        summary = run(args.stage, markets, args.max_cost_usd, run_id)
+        summary = run(args.stage, markets, args.max_cost_usd, run_id, args.opportunity)
     except BudgetExceeded as exc:
         # Arrêt volontaire : les données déjà payées sont en GCS / BigQuery.
         # Code 0 pour que Cloud Run ne relance pas (et ne redépense pas).
